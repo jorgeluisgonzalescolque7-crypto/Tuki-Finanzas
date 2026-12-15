@@ -1,8 +1,10 @@
 // lib/main.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'cubits/movimiento_cubit.dart';
+import 'cubits/lote_cubit.dart';
+import 'screens/lotes_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/active_recall_screen.dart'; // Importamos la nueva pantalla
 
@@ -15,8 +17,12 @@ class TukiApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => MovimientoCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => MovimientoCubit()),
+        BlocProvider(create: (_) => LoteCubit()),
+        BlocProvider(create: (_) => RedCubit()),
+      ],
       child: MaterialApp(
         title: 'Tuki',
         debugShowCheckedModeBanner: false,
@@ -60,6 +66,7 @@ class _MainNavigationState extends State<MainNavigation> {
   final List<Widget> _screens = [
     const HomeScreen(),
     const ActiveRecallScreen(),
+    const LotesScreen(),
   ];
 
   @override
@@ -77,6 +84,7 @@ class _MainNavigationState extends State<MainNavigation> {
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.wallet), label: 'Finanzas'),
           BottomNavigationBarItem(icon: Icon(Icons.psychology), label: 'Aprender'),
+          BottomNavigationBarItem(icon: Icon(Icons.layers), label: 'Lotes'),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import 'dart:async';
 // lib/cubits/movimiento_cubit.dart
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -10,22 +11,38 @@ class MovimientoCubit extends Cubit<MovimientoState> {
   final DatabaseHelper _dbHelper = DatabaseHelper();
   final _uuid = const Uuid();
 
-  MovimientoCubit() : super(const MovimientoState());
+  late final StreamSubscription<void> _suscripcion;
+  int _revision = 0;
+
+  MovimientoCubit() : super(const MovimientoState()) {
+    _suscripcion = _dbHelper.cambios.listen((_) => cargarMovimientos());
+    cargarMovimientos();
+  }
+
+  @override
+  Future<void> close() async {
+    await _suscripcion.cancel();
+    await super.close();
+  }
 
   // 1. EVENTO: Cargar movimientos (READ)
   Future<void> cargarMovimientos() async {
-    emit(state.copyWith(isLoading: true));
+    final revision = ++_revision;
+    if (isClosed) return;
+    if (state.movimientos.isEmpty) emit(state.copyWith(isLoading: true));
     try {
       final movimientos = await _dbHelper.obtenerMovimientos();
+      if (isClosed || revision != _revision) return;
       emit(state.copyWith(movimientos: movimientos, isLoading: false));
     } catch (e) {
+      if (isClosed || revision != _revision) return;
       emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
     }
   }
 
   // 2. EVENTO: Agregar movimiento (CREATE)
   Future<void> agregarMovimiento(String descripcion, double monto, String tipo) async {
-    emit(state.copyWith(isLoading: true));
+    if (isClosed) return;
     try {
       final nuevoMovimiento = Movimiento(
         id: _uuid.v4(), // Genera un ID único
@@ -38,8 +55,8 @@ class MovimientoCubit extends Cubit<MovimientoState> {
       );
 
       await _dbHelper.insertarMovimiento(nuevoMovimiento);
-      await cargarMovimientos(); // Recarga la lista automáticamente
     } catch (e) {
+      if (isClosed) return;
       emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
     }
   }
@@ -48,19 +65,19 @@ class MovimientoCubit extends Cubit<MovimientoState> {
   Future<void> eliminarMovimiento(String id) async {
     try {
       await _dbHelper.eliminarMovimiento(id);
-      await cargarMovimientos(); // Recarga la lista
     } catch (e) {
+      if (isClosed) return;
       emit(state.copyWith(errorMessage: e.toString()));
     }
   }
 
     // EVENTO: Sincronizar movimientos simulando recuperación de internet
   Future<void> sincronizarMovimientos() async {
-    emit(state.copyWith(isLoading: true));
+    if (isClosed) return;
     try {
       await _dbHelper.sincronizarTodo();
-      await cargarMovimientos(); // Recarga la lista para mostrar el cambio en la UI
     } catch (e) {
+      if (isClosed) return;
       emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
     }
   }

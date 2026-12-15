@@ -1,6 +1,6 @@
 // lib/screens/active_recall_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ActiveRecallScreen extends StatefulWidget {
   const ActiveRecallScreen({super.key});
@@ -117,7 +117,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0ECB81).withOpacity(0.1),
+                  color: const Color(0xFF0ECB81).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFF0ECB81)),
                 ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 // lib/data/database_helper.dart
 
 import 'package:sqflite/sqflite.dart';
@@ -8,6 +9,16 @@ class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
+
+  // Un único emisor durante la vida del singleton de SQLite.
+  final _cambios = StreamController<void>.broadcast();
+  Stream<void> get cambios => _cambios.stream;
+
+  Future<int> _notificar(Future<int> escritura) async {
+    final filas = await escritura;
+    if (filas > 0) _cambios.add(null);
+    return filas;
+  }
 
   static Database? _database;
 
@@ -88,7 +99,7 @@ class DatabaseHelper {
   // CREATE: Insertar un movimiento
   Future<int> insertarMovimiento(Movimiento movimiento) async {
     final db = await database;
-    return await db.insert('movimientos', movimiento.toMap());
+    return _notificar(db.insert('movimientos', movimiento.toMap()));
   }
 
   // READ: Leer todos los movimientos
@@ -104,32 +115,32 @@ class DatabaseHelper {
   // UPDATE: Actualizar un movimiento
   Future<int> actualizarMovimiento(Movimiento movimiento) async {
     final db = await database;
-    return await db.update(
+    return _notificar(db.update(
       'movimientos',
       movimiento.toMap(),
       where: 'id = ?',
       whereArgs: [movimiento.id],
-    );
+    ));
   }
 
   // DELETE: Eliminar un movimiento
   Future<int> eliminarMovimiento(String id) async {
     final db = await database;
-    return await db.delete(
+    return _notificar(db.delete(
       'movimientos',
       where: 'id = ?',
       whereArgs: [id],
-    );
+    ));
   }
 
     // Método simulado para actualizar el estado a SINCRONIZADO
   Future<int> sincronizarTodo() async {
     final db = await database;
-    return await db.update(
+    return _notificar(db.update(
       'movimientos',
       {'estadoSync': 'SINCRONIZADO'},
       where: 'estadoSync = ?',
       whereArgs: ['PENDIENTE'],
-    );
+    ));
   }
 }

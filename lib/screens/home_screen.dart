@@ -1,6 +1,6 @@
 // lib/screens/home_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/movimiento_cubit.dart';
 import '../cubits/movimiento_state.dart';
@@ -13,12 +13,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    context.read<MovimientoCubit>().cargarMovimientos();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -61,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               // Disparamos el evento al Cubit (UDF)
               context.read<MovimientoCubit>().sincronizarMovimientos();
-              
+
               // Mostramos feedback visual
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -81,6 +75,12 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
 
+          if (state.errorMessage != null) {
+            return Center(child: TextButton(
+              onPressed: context.read<MovimientoCubit>().cargarMovimientos,
+              child: const Text('Error local. Reintentar consulta'),
+            ));
+          }
           if (state.movimientos.isEmpty) {
             return Center(
               child: Column(
@@ -111,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Animación de entrada para cada tarjeta
                 return TweenAnimationBuilder(
                   tween: Tween<double>(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 300 + (index * 100)),
+                  duration: Duration(milliseconds: 300 + (index.clamp(0, 5).toInt() * 100)),
                   builder: (context, double value, child) {
                     return Transform.translate(
                       offset: Offset(0, 20 * (1 - value)),
@@ -125,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
+                          color: Colors.black.withValues(alpha: 0.2),
                           blurRadius: 10,
                           offset: const Offset(0, 5),
                         )
@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: colorMonto.withOpacity(0.15),
+                          color: colorMonto.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -156,18 +156,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 // Si está sincronizado es verde, si está pendiente es amarillo
-                                color: mov.estadoSync == 'SINCRONIZADO' 
-                                    ? const Color(0xFF0ECB81).withOpacity(0.2) 
-                                    : const Color(0xFFFCD535).withOpacity(0.2),
+                                color: mov.estadoSync == 'SINCRONIZADO'
+                                    ? const Color(0xFF0ECB81).withValues(alpha: 0.2)
+                                    : const Color(0xFFFCD535).withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 mov.estadoSync,
                                 style: TextStyle(
-                                  fontSize: 10, 
-                                  color: mov.estadoSync == 'SINCRONIZADO' 
-                                      ? const Color(0xFF0ECB81) 
-                                      : const Color(0xFFFCD535), 
+                                  fontSize: 10,
+                                  color: mov.estadoSync == 'SINCRONIZADO'
+                                      ? const Color(0xFF0ECB81)
+                                      : const Color(0xFFFCD535),
                                   fontWeight: FontWeight.bold
                                 ),
                               ),
@@ -215,8 +215,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Formulario actualizado con bordes suaves
   void _mostrarFormulario(BuildContext context) {
-    final descController = TextEditingController();
-    final montoController = TextEditingController();
+    var descripcion = '';
+    var importe = '';
     String tipoSeleccionado = 'GASTO';
 
     showDialog(
@@ -230,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: descController,
+                onChanged: (valor) => descripcion = valor,
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
                   labelText: 'Descripción',
@@ -239,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 16),
               TextField(
-                controller: montoController,
+                onChanged: (valor) => importe = valor,
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
                   labelText: 'Monto (Bs)',
@@ -255,19 +255,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: tipoSeleccionado,
-                    dropdownColor: const Color(0xFF2B3139),
-                    isExpanded: true,
-                    icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFFCD535)),
-                    items: ['GASTO', 'INGRESO'].map((String value) {
-                      return DropdownMenuItem<String>(
-                        value: value,
-                        child: Text(value, style: const TextStyle(color: Colors.white)),
+                  child: StatefulBuilder(
+                    builder: (context, actualizarTipo) {
+                      return DropdownButton<String>(
+                        value: tipoSeleccionado,
+                        dropdownColor: const Color(0xFF2B3139),
+                        isExpanded: true,
+                        icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFFCD535)),
+                        items: ['GASTO', 'INGRESO'].map((String value) {
+                          return DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(value, style: const TextStyle(color: Colors.white)),
+                          );
+                        }).toList(),
+                        onChanged: (nuevoValor) {
+                          if (nuevoValor == null) return;
+                          actualizarTipo(() {
+                            tipoSeleccionado = nuevoValor;
+                          });
+                        },
                       );
-                    }).toList(),
-                    onChanged: (nuevoValor) {
-                      tipoSeleccionado = nuevoValor!;
                     },
                   ),
                 ),
@@ -281,10 +288,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                final monto = double.tryParse(montoController.text) ?? 0.0;
-                if (descController.text.isNotEmpty && monto > 0) {
+                final monto = double.tryParse(importe) ?? 0.0;
+                if (descripcion.trim().isNotEmpty && monto.isFinite && monto > 0) {
                   context.read<MovimientoCubit>().agregarMovimiento(
-                    descController.text,
+                    descripcion.trim(),
                     monto,
                     tipoSeleccionado,
                   );
